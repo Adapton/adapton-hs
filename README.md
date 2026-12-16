@@ -28,7 +28,7 @@ From this directory, with the standard in a sibling checkout, run
 
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
-git -C ../consensus checkout c1d44c94d69f77a52b2fd9fa41f0b0c4f3102f87
+git -C ../consensus checkout db1d6eec3a7b597cdb40956d34e5b89cebe279af
 cabal build all --offline
 cabal test --offline
 python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus
@@ -45,7 +45,6 @@ The executable receives no reference outputs or histories.
 
 | Standard v4 experiment | Outputs | Events | Node records | Edge records |
 |---|---:|---:|---:|---:|
-| mergesort | 21 | 21,536 | 2,772 | 10,957 |
 | typecheck | 8 | 2,439 | 290 | 1,582 |
 | listtree-list | 25 | 21,008 | 3,406 | 9,372 |
 | listtree-tree | 25 | 18,810 | 3,307 | 8,733 |
@@ -83,13 +82,14 @@ Passing the suite does not establish equivalence for arbitrary programs.
 
 The engine and experiment algorithms are Haskell adaptations of
 [adapton-ml](https://github.com/Adapton/adapton-ml/tree/57a1eaca0d02813c0841bc6406d436e5b9612dd5)
-and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/c1d44c94d69f77a52b2fd9fa41f0b0c4f3102f87/drivers/ocaml).
+and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/db1d6eec3a7b597cdb40956d34e5b89cebe279af/drivers/ocaml).
 This port uses an isolated functional graph, typed projections and explicit
 memo keys. Distributed under the Apache License 2.0. See LICENSE.
 
 ## Consensus v4
 
-The six workloads include the original balanced merge sort. In
+Version 4 checks five experiments. The two tree-based sorts replace the
+original linear-scan merge sort, which remains available for v3. In
 `mergesort-tree` and `mergesort-list`, the reduction sorts each leaf
 chunk and lazily merges the two streams at each separator. Both modes
 apply the same 24 edits. One edits the input tree directly and the other
@@ -97,4 +97,4 @@ edits the list that feeds it. The checker compares all 25 outputs per
 mode, the full normalized history, span placement and operation counts.
 
 CI follows `consensus-ref`. While that checkout is v3, a second step
-checks the two new experiments at the pinned v4 revision above.
+checks all five experiments at the pinned v4 revision above.

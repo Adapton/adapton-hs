@@ -36,12 +36,12 @@ jobs:
         if: steps.version.outputs.current == '3'
         with:
           repository: Adapton/adapton-consensus
-          ref: c1d44c94d69f77a52b2fd9fa41f0b0c4f3102f87
+          ref: db1d6eec3a7b597cdb40956d34e5b89cebe279af
           path: v4
           persist-credentials: false
-      - name: Check v4 merge sorts while upstream main is v3
+      - name: Check the complete v4 suite while upstream main is v3
         if: steps.version.outputs.current == '3'
         working-directory: self
         shell: bash
         run: |
-          python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../v4 mergesort-tree mergesort-list | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../v4 | tee -a "$GITHUB_STEP_SUMMARY"
