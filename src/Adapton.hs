@@ -1,4 +1,4 @@
-{-# LANGUAGE ExistentialQuantification, ConstraintKinds, GeneralizedNewtypeDeriving #-}
+{-# LANGUAGE RoleAnnotations, ScopedTypeVariables, ExistentialQuantification, ConstraintKinds, GeneralizedNewtypeDeriving #-}
 -- | Explicit demand. Each run owns an isolated graph, including the name supply.
 module Adapton (A, Mode(..), run, Cell, cellAt, bump, Thunk, cell, put, get, getAt, peek,
                 thunk, force, memo, within, timed, call) where
@@ -16,7 +16,9 @@ import qualified Data.IntMap.Strict as I
 type Name = String
 type Id = (Name,Int)
 type Value a = (Typeable a, Eq a, Show a)
+type role Cell nominal
 newtype Cell a = Cell Name deriving (Eq,Show)
+type role Thunk nominal
 newtype Thunk a = Thunk Name deriving (Eq,Show)
 
 -- Only the heterogeneous graph needs existential packaging.
@@ -26,7 +28,7 @@ instance Show Box where show (Box a) = show a
 unbox :: Typeable a => Box -> a
 unbox (Box a) = fromMaybe (error "inconsistent type for graph name") (cast a)
 
-data Node = Val Box | Susp Box Name (A Box) (Maybe (Int,Box)) [Int]
+data Node = Val Box | Susp TypeRep Box Name (A Box) (Maybe (Int,Box)) [Int]
 data Action = Alloc Box | ReadPart String (Box -> Box) Box | Demand (Maybe Box)
 data Edge = Edge { source :: Id, target :: Id, action :: Action,
                    interval :: (Int,Int), dirty :: Bool }
@@ -99,13 +101,13 @@ timed label f = do
 
 key :: Node -> Box
 key (Val v) = v
-key (Susp k _ _ _ _) = k
+key (Susp _ k _ _ _ _) = k
 install :: Id -> Node -> A ()
 install n@(x,m) node = do
   modify' $ \g -> g{nodes=M.insert x (m,node) (nodes g)}
   let body = case node of
         Val v -> [("type",q "nonThunk"),("value",q (show v))]
-        Susp k s _ r tr -> [("type",q "thunk"),("body",q (show k)),("space",q (space s)),
+        Susp _ k s _ r tr -> [("type",q "thunk"),("body",q (show k)),("space",q (space s)),
                             ("trace",show tr),("result",maybe "null" (\(t,v)->arr [show t,q (show v)]) r)]
   record (\g v -> g{versions=v:versions g}) [("nodeId",nid n),("node",obj body)]
 
@@ -178,7 +180,8 @@ tracking = gets (\g -> mode g == History || not (null (frames g)))
 checkAllocation :: Name -> Node -> A ()
 checkAllocation x node = do
   active <- gets (map fst . frames)
-  unlessEmpty active $ do
+  when (any ((==x) . fst) active) (error ("replacing active thunk " ++ x))
+  when (not (null active)) $ do
     ids <- incoming x
     forM_ ids $ \i -> do
       e <- edge i
@@ -186,25 +189,28 @@ checkAllocation x node = do
         Alloc k | source e `elem` active && k /= key node ->
           error ("conflicting allocation in active evaluation: " ++ x)
         _ -> pure ()
-  where unlessEmpty [] _ = pure ()
-        unlessEmpty _ f = f
 
 allocate :: Name -> Node -> A ()
 allocate x node = do
   m <- tick
   old <- gets (M.lookup x . nodes)
   track <- tracking
-  let same (Val v) (Val w) = v==w
-      same (Susp k _ _ _ _) (Susp l _ _ _ _) = k==l
+  -- A name may be reused across edits, but must keep its kind and result type.
+  let compatible (Val (Box a)) (Val (Box b)) = typeOf a == typeOf b
+      compatible (Susp a _ _ _ _ _) (Susp b _ _ _ _ _) = a == b
+      compatible _ _ = False
+      same (Val v) (Val w) = v==w
+      same (Susp _ k _ _ _ _) (Susp _ l _ _ _ _) = k==l
       same _ _ = False
       add t = when track (link (x,t) (Alloc (key node)) >>= each "addEdge")
   case old of
+    Just (_,o) | not (compatible o node) -> error ("incompatible binding for " ++ x)
     Just (v,o) | same o node -> add v
     _ -> do
       when (isJust old) (checkAllocation x node)
       logging <- gets ((==History) . mode)
       case old of
-        Just (_,Susp _ _ _ _ tr) | not logging -> mapM_ unlink tr
+        Just (_,Susp _ _ _ _ _ tr) | not logging -> mapM_ unlink tr
         _ -> pure ()
       install (x,m) node
       atNode "addNode" (x,m)
@@ -236,11 +242,11 @@ getAt label p c@(Cell x) = do
 
 -- The key includes the code label and all captured inputs. Equality of
 -- keys is the caller's assertion that the two bodies are interchangeable.
-thunk :: (Value k,Value a) => Name -> k -> (k -> A a) -> A (Thunk a)
+thunk :: forall k a. (Value k,Value a) => Name -> k -> (k -> A a) -> A (Thunk a)
 thunk s k f = do
   sp <- gets scope
   let x = call sp s
-  allocate x (Susp (Box k) sp (Box <$> f k) Nothing [])
+  allocate x (Susp (typeRep (Proxy :: Proxy a)) (Box k) sp (Box <$> f k) Nothing [])
   pure (Thunk x)
 memo :: (Value k,Value a) => Name -> k -> (k -> A a) -> A a
 memo x k f = thunk x k f >>= force
@@ -271,7 +277,7 @@ repair tr = walk tr where
         (Demand (Just v),Susp {}) -> do
           w <- demand x (Just i)
           (_,now) <- lookupNode x
-          case now of Susp _ _ _ _ ts | v==w -> not <$> stale ts; _ -> pure False
+          case now of Susp _ _ _ _ _ ts | v==w -> not <$> stale ts; _ -> pure False
         _ -> pure False
       if ok then mark False i >> walk is else pure False
 
@@ -287,7 +293,7 @@ demand x reuse = do
   (v,node) <- lookupNode x
   case node of
     Val _ -> error ("expected thunk "++x)
-    Susp k sp body cached tr -> do
+    Susp resultType k sp body cached tr -> do
       track <- tracking
       let attached = track || isJust reuse
       i <- if attached then maybe (link (x,m) (Demand (snd <$> cached))) pure reuse else pure 0
@@ -306,7 +312,7 @@ demand x reuse = do
             let (rev,rest) = case fs of (_,traced):rs -> (traced,rs); [] -> error "missing frame"
             modify' $ \g -> g{frames=rest,scope=old}
             let ts = reverse rev
-            install (x,ver) (Susp k sp body (Just (end,result)) ts)
+            install (x,ver) (Susp resultType k sp body (Just (end,result)) ts)
             each "forceEnd" i
             when attached $ do
               e <- edge i
@@ -329,7 +335,7 @@ demand x reuse = do
             if ok then finish "aligned" >> reuseValue r else do
               mapM_ unlink tr
               t <- tick
-              install (x,t) (Susp k sp body Nothing [])
+              install (x,t) (Susp resultType k sp body Nothing [])
               atNode "addNode" (x,t)
               finish "reevaluated"
               count 4

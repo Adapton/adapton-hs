@@ -1,5 +1,6 @@
 module Main where
 import Adapton
+import Control.Exception (ErrorCall, evaluate, try)
 import Control.Monad (unless)
 import Data.List (isInfixOf)
 
@@ -27,3 +28,22 @@ main = do
   check "unrelated" "[0,0,1,0,0,1]"
   check "same parity" "[0,1,1,0,1,1]"
   check "changed" "[0,1,2,0,2,1]"
+
+  let reject message action = do
+        outcome <- try (evaluate (fst (run Performance action))) :: IO (Either ErrorCall ())
+        case outcome of
+          Left err | message `isInfixOf` show err -> pure ()
+          _ -> fail ("expected " ++ message)
+  reject "incompatible binding" $ do
+    _ <- cell "x" True
+    _ <- cell "x" (1 :: Int)
+    pure ()
+  reject "incompatible binding" $ do
+    _ <- thunk "x" () (const (pure True))
+    _ <- thunk "x" () (const (pure (1 :: Int)))
+    pure ()
+  reject "replacing active thunk" $ do
+    t <- thunk "self" False $ \_ -> do
+      _ <- thunk "self" True (const (pure ()))
+      pure ()
+    force t
