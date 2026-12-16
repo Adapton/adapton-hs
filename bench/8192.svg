@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580">
+<title>Time through each edit checkpoint for 8,192 values</title>
+<style>
+svg { --paper:#ffffff; --ink:#1f2328; --line:#e3e0d8; }
+@media (prefers-color-scheme:dark) {
+svg { --paper:#0d1117; --ink:#e6edf3; --line:#30363d; }
+.s3 { stroke:#889aff } .s2 { stroke:#4896ff } .s0 { stroke:#ff8d4d }
+}
+text {font:18px system-ui,sans-serif;fill:var(--ink)}
+.grid {stroke:var(--line)} .axis {stroke:var(--ink)}
+</style>
+<rect width="960" height="580" fill="var(--paper)"/>
+<text x="92" y="34" style="font-size:23px;font-weight:600">8,192 values</text>
+<text x="931" y="34" text-anchor="end">Median of 5 runs</text>
+<path class="grid" d="M92 506H930"/><text x="79" y="512" text-anchor="end">0</text>
+<path class="grid" d="M92 426H930"/><text x="79" y="432" text-anchor="end">15</text>
+<path class="grid" d="M92 346H930"/><text x="79" y="352" text-anchor="end">30</text>
+<path class="grid" d="M92 266H930"/><text x="79" y="272" text-anchor="end">45</text>
+<path class="grid" d="M92 186H930"/><text x="79" y="192" text-anchor="end">60</text>
+<path class="grid" d="M92 106H930"/><text x="79" y="112" text-anchor="end">75</text>
+<path class="grid" d="M92 106V506"/><text x="92" y="533" text-anchor="middle">0</text>
+<path class="grid" d="M144 106V506"/><text x="144" y="533" text-anchor="middle">1</text>
+<path class="grid" d="M196 106V506"/><text x="196" y="533" text-anchor="middle">2</text>
+<path class="grid" d="M300 106V506"/><text x="300" y="533" text-anchor="middle">4</text>
+<path class="grid" d="M508 106V506"/><text x="508" y="533" text-anchor="middle">8</text>
+<path class="grid" d="M924 106V506"/><text x="924" y="533" text-anchor="middle">16</text>
+<path class="axis" fill="none" d="M92 106V506H930"/>
+<text transform="translate(23 306) rotate(-90)" text-anchor="middle">Total time (ms)</text>
+<text x="508" y="565" text-anchor="middle">Edits after initial demand</text>
+<path class="s0" stroke="#c2410c" stroke-width="3.5" stroke-dasharray="9 6" d="M92 70h40"/><text x="140" y="76">Full sort from scratch</text>
+<polyline class="s0" stroke="#c2410c" stroke-width="3.5" stroke-dasharray="9 6" points="92,486.46 144,468.32 196,442.38 300,407.61 508,331.96 924,179.07" fill="none"/>
+<circle class="s0" stroke="#c2410c" stroke-width="3.5" cx="92" cy="486.46" r="3" fill="var(--paper)"/>
+<circle class="s0" stroke="#c2410c" stroke-width="3.5" cx="144" cy="468.32" r="3" fill="var(--paper)"/>
+<circle class="s0" stroke="#c2410c" stroke-width="3.5" cx="196" cy="442.38" r="3" fill="var(--paper)"/>
+<circle class="s0" stroke="#c2410c" stroke-width="3.5" cx="300" cy="407.61" r="3" fill="var(--paper)"/>
+<circle class="s0" stroke="#c2410c" stroke-width="3.5" cx="508" cy="331.96" r="3" fill="var(--paper)"/>
+<circle class="s0" stroke="#c2410c" stroke-width="3.5" cx="924" cy="179.07" r="3" fill="var(--paper)"/>
+<path class="s1" stroke="#82b9ef" stroke-width="3.5" d="M370 70h40"/><text x="418" y="76">DCG · first 256</text>
+<polyline class="s1" stroke="#82b9ef" stroke-width="3.5" points="92,503.23 144,502.89 196,503.10 300,502.19 508,500.90 924,496.67" fill="none"/>
+<circle class="s1" stroke="#82b9ef" stroke-width="3.5" cx="92" cy="503.23" r="3" fill="var(--paper)"/>
+<circle class="s1" stroke="#82b9ef" stroke-width="3.5" cx="144" cy="502.89" r="3" fill="var(--paper)"/>
+<circle class="s1" stroke="#82b9ef" stroke-width="3.5" cx="196" cy="503.10" r="3" fill="var(--paper)"/>
+<circle class="s1" stroke="#82b9ef" stroke-width="3.5" cx="300" cy="502.19" r="3" fill="var(--paper)"/>
+<circle class="s1" stroke="#82b9ef" stroke-width="3.5" cx="508" cy="500.90" r="3" fill="var(--paper)"/>
+<circle class="s1" stroke="#82b9ef" stroke-width="3.5" cx="924" cy="496.67" r="3" fill="var(--paper)"/>
+<path class="s2" stroke="#3874d6" stroke-width="3.5" d="M582 70h40"/><text x="630" y="76">DCG · first 10%</text>
+<polyline class="s2" stroke="#3874d6" stroke-width="3.5" points="92,502.62 144,501.87 196,500.74 300,500.20 508,494.78 924,488.36" fill="none"/>
+<circle class="s2" stroke="#3874d6" stroke-width="3.5" cx="92" cy="502.62" r="3" fill="var(--paper)"/>
+<circle class="s2" stroke="#3874d6" stroke-width="3.5" cx="144" cy="501.87" r="3" fill="var(--paper)"/>
+<circle class="s2" stroke="#3874d6" stroke-width="3.5" cx="196" cy="500.74" r="3" fill="var(--paper)"/>
+<circle class="s2" stroke="#3874d6" stroke-width="3.5" cx="300" cy="500.20" r="3" fill="var(--paper)"/>
+<circle class="s2" stroke="#3874d6" stroke-width="3.5" cx="508" cy="494.78" r="3" fill="var(--paper)"/>
+<circle class="s2" stroke="#3874d6" stroke-width="3.5" cx="924" cy="488.36" r="3" fill="var(--paper)"/>
+<path class="s3" stroke="#173a80" stroke-width="3.5" d="M798 70h40"/><text x="846" y="76">DCG · all</text>
+<polyline class="s3" stroke="#173a80" stroke-width="3.5" points="92,475.73 144,459.68 196,448.98 300,437.14 508,405.08 924,326.64" fill="none"/>
+<circle class="s3" stroke="#173a80" stroke-width="3.5" cx="92" cy="475.73" r="3" fill="var(--paper)"/>
+<circle class="s3" stroke="#173a80" stroke-width="3.5" cx="144" cy="459.68" r="3" fill="var(--paper)"/>
+<circle class="s3" stroke="#173a80" stroke-width="3.5" cx="196" cy="448.98" r="3" fill="var(--paper)"/>
+<circle class="s3" stroke="#173a80" stroke-width="3.5" cx="300" cy="437.14" r="3" fill="var(--paper)"/>
+<circle class="s3" stroke="#173a80" stroke-width="3.5" cx="508" cy="405.08" r="3" fill="var(--paper)"/>
+<circle class="s3" stroke="#173a80" stroke-width="3.5" cx="924" cy="326.64" r="3" fill="var(--paper)"/>
+</svg>

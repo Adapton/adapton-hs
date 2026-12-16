@@ -20,6 +20,78 @@ The result is `((40,42),historyJSON)`. Use `run Performance` to skip logging.
 Each run starts with a fresh graph. Keep the initial computation, edits and
 subsequent demands in the same run.
 
+## Crossover plots
+
+For 32,768 values and 16 edits, the DCG ran 2.49× as fast as repeated sorting for **full output**
+(211.35 vs 526.91 ms). Requesting just the first 256 took 5.68 ms.
+
+Each point includes the initial demand and all subsequent edits and demands.
+The dashed orange line sorts the whole input from scratch each time.
+Solid blue lines use the demanded computation graph (DCG). Lines connect
+measured medians. The vertical scale varies by panel.
+
+| 4,096 values | 8,192 values |
+|---|---|
+| ![4,096 values](bench/4096.svg) | ![8,192 values](bench/8192.svg) |
+| **16,384 values** | **32,768 values** |
+| ![16,384 values](bench/16384.svg) | ![32,768 values](bench/32768.svg) |
+
+The first three result columns give the earliest **measured edit count**
+at which the median DCG time beats a full sort and stays ahead at every
+later sample. Zero includes the initial build. A dash means no sustained
+crossover through edit 16. The last four columns are total milliseconds at edit 16.
+
+| Values | First 256 | First 10% | All | Sort ms | 256 ms | 10% ms | All ms |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4,096 | 0 | 0 | 1 | 24.84 | 0.98 | 1.61 | 13.78 |
+| 8,192 | 0 | 0 | 2 | 61.30 | 1.75 | 3.31 | 33.63 |
+| 16,384 | 0 | 0 | 4 | 187.68 | 2.74 | 8.60 | 95.83 |
+| 32,768 | 0 | 0 | 2 | 526.91 | 5.68 | 18.73 | 211.35 |
+
+This [benchmark](bench/) uses a balanced merge tree with 256-value leaves.
+It follows the [Rust crossover plots](https://github.com/Adapton/adapton-rs#crossover-plots)
+in presentation. The fixed blocks and point replacements differ from report 94
+and the v4 consensus experiments. Prefix comparisons combine reduced demand
+and reuse. Only the full-output comparison asks both strategies for the same result.
+
+<details>
+<summary>Method, raw timings and reproduction</summary>
+
+Each leaf sorts its block. Each internal thunk merges up to the requested
+prefix length. Each edit replaces one block with a copy whose first value is
+a new minimum. This changes every requested prefix. The baseline uses
+Data.List.sort. Both start with prepared blocks and edits.
+Timing includes applying edits and retaining each output, excludes input
+generation and verification, and uses history off. Every prefix was checked
+element for element against the corresponding fresh sort after timing.
+
+For each size, [the runner](bench/run.py) discards one warm-up round and measures
+five seeds (11–15), rotating strategy order and shuffling checkpoints.
+Each checkpoint starts a fresh graph. Input values follow the Park–Miller
+recurrence (multiplier 48271). Edit i, starting at zero, writes −i−1 to
+block (11 + 37i) modulo the block count. The 10% demand rounds down.
+[Raw nanoseconds](bench/samples.csv) include runtime and GC noise.
+The timer fully evaluates each demanded list. A major GC precedes each timed strategy.
+
+A separate [history probe](bench/history.csv) used 4,096 values, four edits
+and seeds 11–15, running each seed in a fresh process per mode with rotation 0.
+Median full-output time rose from 5.47 ms to 712.81 ms with the optional
+`history` argument. This includes generating and traversing the JSON string
+but excludes disk I/O. These samples are separate from the plots.
+
+Measured on a shared Linux Xeon Platinum 8573C host with GHC 9.6.6.
+Use these results for comparisons within this port. Near ties can change
+across runs. From the repository root, with Python 3.12 available, run
+
+```sh
+ghc -O2 -isrc -outputdir /tmp/hsperf bench/Main.hs -o /tmp/hstime
+python3 bench/run.py /tmp/hstime
+python3 bench/plot.py
+```
+
+The plot script regenerates the SVGs and prints the replacement table rows.
+</details>
+
 ## Build and check
 
 Tested on Linux with GHC 9.6.6, Cabal 3.10.3.0 and Python 3.
