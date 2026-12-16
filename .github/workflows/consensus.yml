@@ -25,11 +25,11 @@ jobs:
       - name: Require consensus v4
         run: test "$(cat consensus/standard/VERSION)" = 4
       - working-directory: self
+        shell: bash
         run: |
           cabal build all --offline
           cabal test --offline
           python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
-        shell: bash
           cabal check
           cabal sdist
   tag:
