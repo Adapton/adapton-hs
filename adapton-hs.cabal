@@ -1,0 +1,39 @@
+cabal-version: 2.4
+name: adapton-hs
+version: 0.1.0.0
+synopsis: Named incremental computations with explicit demand and history
+description: A Haskell implementation of Adapton with a consensus experiment driver.
+license: Apache-2.0
+license-file: LICENSE
+category: Algorithms
+maintainer: https://github.com/Adapton/adapton-hs/issues
+extra-source-files: README.md, test/check.py, consensus-ref
+
+source-repository head
+  type: git
+  location: https://github.com/Adapton/adapton-hs.git
+
+common settings
+  default-language: Haskell2010
+  ghc-options: -Wall
+  build-depends: base >= 4.14 && < 5
+
+library
+  import: settings
+  hs-source-dirs: src
+  exposed-modules: Adapton
+  build-depends: containers < 0.9, mtl < 2.4
+
+executable consensus-hs
+  import: settings
+  hs-source-dirs: app
+  main-is: Main.hs
+  other-modules: Symbol, Trees, ListTree, Typecheck
+  build-depends: adapton-hs, containers < 0.9, bytestring < 0.13, text < 2.2
+
+test-suite engine
+  import: settings
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: Engine.hs
+  build-depends: adapton-hs

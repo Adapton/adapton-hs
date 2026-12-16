@@ -1,0 +1,32 @@
+name: Haskell
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  consensus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: self
+          persist-credentials: false
+      - id: standard
+        run: echo "ref=$(head -1 self/consensus-ref)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: Adapton/adapton-consensus
+          ref: ${{ steps.standard.outputs.ref }}
+          path: consensus
+          persist-credentials: false
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.6.6'
+          cabal-version: '3.10.3.0'
+      - name: Require consensus v4
+        run: test "$(cat consensus/standard/VERSION)" = 4
+      - working-directory: self
+        run: |
+          cabal build all --offline
+          cabal test --offline
+          python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
