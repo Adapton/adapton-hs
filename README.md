@@ -20,6 +20,20 @@ The result is `((40,42),historyJSON)`. Use `run Performance` to skip logging.
 Each run starts with a fresh graph. Keep the initial computation, edits and
 subsequent demands in the same run.
 
+## Install v0.1.0.0
+
+This release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
+
+In a Cabal project, add `adapton-hs == 0.1.0.0` to your component's
+`build-depends` and include this stanza in `cabal.project`.
+
+```cabal
+source-repository-package
+  type: git
+  location: https://github.com/Adapton/adapton-hs.git
+  tag: v0.1.0.0
+```
+
 ## Crossover plots
 
 For 32,768 values and 16 edits, the DCG ran 2.49× as fast as repeated sorting for **full output**

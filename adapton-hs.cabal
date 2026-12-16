@@ -5,9 +5,11 @@ synopsis: Named incremental computations with explicit demand and history
 description: A Haskell implementation of Adapton with a consensus experiment driver.
 license: Apache-2.0
 license-file: LICENSE
+homepage: https://github.com/Adapton/adapton-hs
+bug-reports: https://github.com/Adapton/adapton-hs/issues
 category: Algorithms
 maintainer: https://github.com/Adapton/adapton-hs/issues
-extra-source-files: README.md, test/check.py, consensus-ref
+extra-source-files: README.md, bench/*.svg, test/check.py, consensus-ref
 
 source-repository head
   type: git
