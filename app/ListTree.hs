@@ -32,15 +32,19 @@ fromList (k,h) = within "inputTree" $ get h >>= \case
         memo (s++"-rec2") (next,f,parent,nil) grow
       _ -> pure (l,cursor)
 
-stream :: Thunk Stream -> Maybe Ref -> A Stream
-stream _ Nothing = pure End
-stream nil (Just root) = go root where
+stream :: Maybe Int -> Thunk Stream -> Maybe Ref -> A Stream
+stream _ _ Nothing = pure End
+stream sorting nil (Just root) = go root where
   go t = get t >>= \case
-    Leaf s xs -> pure (More s xs nil)
+    Leaf s xs -> case sorting of
+      Just _ -> sortLeaf s xs nil
+      Nothing -> pure (More s xs nil)
     node@(Fork s l r) -> memo s node $ \_ -> do
       a <- go l
       b <- go r
-      within (call "append" s) (append a b)
+      case sorting of
+        Just k -> within (call "cmerge" s) (merge k nil (a,0,b,0))
+        Nothing -> within (call "append" s) (append a b)
   append End b = pure b
   append a@(More s xs next) b = do
     t <- thunk s (a,b) $ \_ -> force next >>= flip append b
@@ -91,8 +95,8 @@ editTree root pos value = get root >>= mapM_ (walk []) where
             [] -> put root Nothing
             (_,_,_,r,_):up -> replace up r
 
-listExperiment :: Bool -> Int -> Int -> Int -> [(Int,String)] -> A [[Int]]
-listExperiment treeMode n k seed edits = do
+listExperiment :: Bool -> Bool -> Int -> Int -> Int -> [(Int,String)] -> A [[Int]]
+listExperiment sorting treeMode n k seed edits = do
   (h,links) <- build (randomInput n seed)
   nil <- thunk "(nilChunks)" () (const (pure End))
   tree <- thunk "InTree" (k,h) fromList
@@ -100,7 +104,7 @@ listExperiment treeMode n k seed edits = do
     t <- force tree
     if treeMode then Just <$> cell "treeRoot" t else pure Nothing
   out <- thunk "OutTree" (root,tree,nil) $ \_ -> within "outputTree" $
-    maybe (force tree) get root >>= stream nil >>= output
+    maybe (force tree) get root >>= stream (if sorting then Just k else Nothing) nil >>= output
   first <- timed "outputTree" (force out) >>= values peek
   let link i = links M.! show (i+1)
       loop _ [] = pure []

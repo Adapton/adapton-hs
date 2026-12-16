@@ -28,14 +28,14 @@ From this directory, with the standard in a sibling checkout, run
 
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
+git -C ../consensus checkout c1d44c94d69f77a52b2fd9fa41f0b0c4f3102f87
 cabal build all --offline
 cabal test --offline
 python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus
 ```
 
 Append experiment names to run a subset. The workflow tracks the branch in
-`consensus-ref` (normally `main`). To reproduce the initial results use
-`git -C ../consensus checkout f881020037601a828ae92e771eff4e083b126b15`.
+`consensus-ref` (normally `main`).
 
 The Python adapter reads experiment inputs, runs the Haskell executable and
 passes its raw history and output to upstream `tools/compare.py`. It selects
@@ -43,12 +43,14 @@ passes its raw history and output to upstream `tools/compare.py`. It selects
 from-scratch oracles, standard files and upstream checkout unchanged.
 The executable receives no reference outputs or histories.
 
-| Standard v3 experiment | Outputs | Events | Node records | Edge records |
+| Standard v4 experiment | Outputs | Events | Node records | Edge records |
 |---|---:|---:|---:|---:|
 | mergesort | 21 | 21,536 | 2,772 | 10,957 |
 | typecheck | 8 | 2,439 | 290 | 1,582 |
 | listtree-list | 25 | 21,008 | 3,406 | 9,372 |
 | listtree-tree | 25 | 18,810 | 3,307 | 8,733 |
+| mergesort-tree | 25 | 33,624 | 6,330 | 14,144 |
+| mergesort-list | 25 | 35,831 | 6,429 | 14,782 |
 
 These counts describe normalized histories, including operation counts in
 timed spans. The checker ignores value and body printing and edge status.
@@ -73,7 +75,7 @@ Passing the suite does not establish equivalence for arbitrary programs.
   thunk bodies. It does not statically enforce the inner/outer distinction.
   Performance mode suppresses history and observer edges. There is no
   graph garbage collector, wall-clock benchmark harness or projected force.
-* The experiment modules in `app/` cover the version 3 workloads. In
+* The experiment modules in `app/` cover the version 4 workloads. In
   particular the type checker implements the small expression fragment
   used by the standard. The drivers are not general-purpose collections.
 
@@ -81,6 +83,18 @@ Passing the suite does not establish equivalence for arbitrary programs.
 
 The engine and experiment algorithms are Haskell adaptations of
 [adapton-ml](https://github.com/Adapton/adapton-ml/tree/57a1eaca0d02813c0841bc6406d436e5b9612dd5)
-and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/f881020037601a828ae92e771eff4e083b126b15/drivers/ocaml).
+and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/c1d44c94d69f77a52b2fd9fa41f0b0c4f3102f87/drivers/ocaml).
 This port uses an isolated functional graph, typed projections and explicit
 memo keys. Distributed under the Apache License 2.0. See LICENSE.
+
+## Consensus v4
+
+The six workloads include the original balanced merge sort. In
+`mergesort-tree` and `mergesort-list`, the reduction sorts each leaf
+chunk and lazily merges the two streams at each separator. Both modes
+apply the same 24 edits. One edits the input tree directly and the other
+edits the list that feeds it. The checker compares all 25 outputs per
+mode, the full normalized history, span placement and operation counts.
+
+CI follows `consensus-ref`. While that checkout is v3, a second step
+checks the two new experiments at the pinned v4 revision above.

@@ -74,11 +74,16 @@ merge k nil (a,i,b,j) = go [] a i b j where
         (z,u) <- advance y r
         go (e:acc) x p z u
 
+sortLeaf :: String -> Chunk -> Thunk Stream -> A Stream
+sortLeaf s chunk nil = memo (call "chunkSort" s) (s,chunk,nil) $ \_ -> do
+  bump "chunkElements" (length chunk)
+  bump "chunks" 1
+  pure (More s (sortOn snd chunk) nil)
+
 balanced :: Int -> Thunk Stream -> List Chunk -> Int -> A Stream
 balanced _ _ Nil _ = pure End
 balanced k nil xs@(Cons s chunk next) n
-  | n<=1 = if null chunk then pure End else
-      memo (call "chunkSort" s) (s,chunk,nil) $ \_ -> bump "chunkElements" (length chunk) >> bump "chunks" 1 >> pure (More s (sortOn snd chunk) nil)
+  | n<=1 = if null chunk then pure End else sortLeaf s chunk nil
   | otherwise = do
       choices <- scanCuts 1 next
       let (cut,best,ys) = maximumBy (comparing (level . firstOf)) choices
