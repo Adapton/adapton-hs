@@ -22,26 +22,11 @@ jobs:
         with:
           ghc-version: '9.6.6'
           cabal-version: '3.10.3.0'
+      - name: Require consensus v4
+        run: test "$(cat consensus/standard/VERSION)" = 4
       - working-directory: self
         run: |
           cabal build all --offline
           cabal test --offline
           python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
-
-      - name: Detect standard version
-        id: version
-        run: echo "current=$(cat consensus/standard/VERSION)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        if: steps.version.outputs.current == '3'
-        with:
-          repository: Adapton/adapton-consensus
-          ref: db1d6eec3a7b597cdb40956d34e5b89cebe279af
-          path: v4
-          persist-credentials: false
-      - name: Check the complete v4 suite while upstream main is v3
-        if: steps.version.outputs.current == '3'
-        working-directory: self
-        shell: bash
-        run: |
-          python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../v4 | tee -a "$GITHUB_STEP_SUMMARY"

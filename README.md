@@ -28,14 +28,14 @@ From this directory, with the standard in a sibling checkout, run
 
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
-git -C ../consensus checkout db1d6eec3a7b597cdb40956d34e5b89cebe279af
+git -C ../consensus checkout 13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b
 cabal build all --offline
 cabal test --offline
 python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus
 ```
 
-Append experiment names to run a subset. The workflow tracks the branch in
-`consensus-ref` (normally `main`).
+Append experiment names to run a subset. The workflow tracks the ref in
+`consensus-ref` (pinned to `v4`).
 
 The Python adapter reads experiment inputs, runs the Haskell executable and
 passes its raw history and output to upstream `tools/compare.py`. It selects
@@ -82,7 +82,7 @@ Passing the suite does not establish equivalence for arbitrary programs.
 
 The engine and experiment algorithms are Haskell adaptations of
 [adapton-ml](https://github.com/Adapton/adapton-ml/tree/57a1eaca0d02813c0841bc6406d436e5b9612dd5)
-and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/db1d6eec3a7b597cdb40956d34e5b89cebe279af/drivers/ocaml).
+and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b/drivers/ocaml).
 This port uses an isolated functional graph, typed projections and explicit
 memo keys. Distributed under the Apache License 2.0. See LICENSE.
 
@@ -96,5 +96,5 @@ apply the same 24 edits. One edits the input tree directly and the other
 edits the list that feeds it. The checker compares all 25 outputs per
 mode, the full normalized history, span placement and operation counts.
 
-CI follows `consensus-ref`. While that checkout is v3, a second step
-checks all five experiments at the pinned v4 revision above.
+CI follows `consensus-ref`. It requires v4 and verifies all five
+experiment names and modes before comparing results.
