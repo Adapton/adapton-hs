@@ -114,14 +114,14 @@ From this directory, with the standard in a sibling checkout, run
 
 ```sh
 git clone https://github.com/Adapton/adapton-consensus.git ../consensus
-git -C ../consensus checkout 13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b
+git -C ../consensus checkout "$(cat consensus-ref)"
 cabal build all --offline
 cabal test --offline
 python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus
 ```
 
 Append experiment names to run a subset. The workflow tracks the ref in
-`consensus-ref` (pinned to `v4`).
+`consensus-ref` (pinned to the v6 adoption commit).
 
 The Python adapter reads experiment inputs, runs the Haskell executable and
 passes its raw history and output to upstream `tools/compare.py`. It selects
@@ -172,9 +172,9 @@ and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/t
 This port uses an isolated functional graph, typed projections and explicit
 memo keys. Distributed under the Apache License 2.0. See LICENSE.
 
-## Consensus v4
+## Consensus v6
 
-Version 4 checks five experiments. The two tree-based sorts replace the
+Version 6 retains five v4 experiments. The two tree-based sorts replace the
 original linear-scan merge sort, which remains available for v3. In
 `mergesort-tree` and `mergesort-list`, the reduction sorts each leaf
 chunk and lazily merges the two streams at each separator. Both modes
@@ -182,5 +182,8 @@ apply the same 24 edits. One edits the input tree directly and the other
 edits the list that feeds it. The checker compares all 25 outputs per
 mode, the full normalized history, span placement and operation counts.
 
-CI follows `consensus-ref`. It requires v4 and verifies all five
-experiment names and modes before comparing results.
+CI follows `consensus-ref`. Version 6 also checks two rename histories
+and the six-slot scope trace. The full check runs 155 bounded chunking
+configurations through the Haskell engine, comparing all 4,499 demand
+outputs and normalized history fingerprints with the shared standard.
+No timing threshold applies.

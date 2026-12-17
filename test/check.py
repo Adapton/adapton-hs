@@ -1,4 +1,5 @@
 """Run the upstream checker without modifying its checkout or the standard."""
+
 import json, pathlib, subprocess, sys, tempfile
 
 exe, repo, *names = sys.argv[1:]
@@ -10,7 +11,8 @@ compare.IMPLS = ("haskell",)
 failed = False
 seen = set()
 experiments = json.loads((root / "experiments.json").read_text())
-if (root / "standard" / "VERSION").read_text().strip() == "4":
+version = (root / "standard" / "VERSION").read_text().strip()
+if version in ("4", "6"):
     required = {
         "typecheck": ("typecheck", None),
         "listtree-list": ("listtree", "list"),
@@ -18,26 +20,76 @@ if (root / "standard" / "VERSION").read_text().strip() == "4":
         "mergesort-list": ("listtree", "sort-list"),
         "mergesort-tree": ("listtree", "sort-tree"),
     }
+    if version == "6":
+        required.update(
+            {
+                "typecheck-rename-8": ("rename", None),
+                "typecheck-rename-17": ("rename", None),
+                "typecheck-scope": ("scope", None),
+            }
+        )
     actual = {e["name"]: (e["kind"], e.get("mode")) for e in experiments}
     if len(actual) != len(experiments) or not required.items() <= actual.items():
-        sys.exit("Incomplete, duplicate or misconfigured v4 experiments")
+        sys.exit("Incomplete, duplicate or misconfigured experiments")
 
 for ex in experiments:
     name = ex["name"]
     if names and name not in names:
         continue
     seen.add(name)
-    edits = ex.get("removals", ex.get("edits"))
-    if "edits" in ex:
-        edits = [(i, str(v)) for i, v in edits]
+    kind = name
+    if ex["kind"] == "rename":
+        import rename_ref
+
+        kind = "rename"
+        edits = rename_ref.generate(ex)
+    elif ex["kind"] == "scope":
+        kind = "scope"
+        edits = ex["states"]
+    elif "edits" in ex:
+        edits = [(i, str(v)) for i, v in ex["edits"]]
+    else:
+        edits = ex["removals"]
     arg = repr(edits).replace("'", '"')
     with tempfile.TemporaryDirectory() as tmp:
         d = pathlib.Path(tmp)
         with (d / "haskell.out").open("w") as out:
-            subprocess.run([exe, name, str(ex["n"]), str(ex["k"]), str(ex.get("seed",0)),
-                            str(ex.get("sticky_above",0)), arg, str(d / "haskell.json")],
-                           stdout=out, check=True)
+            subprocess.run(
+                [
+                    exe,
+                    kind,
+                    str(ex.get("n", 0)),
+                    str(ex["k"]),
+                    str(ex.get("seed", 0)),
+                    str(ex.get("sticky_above", 0)),
+                    arg,
+                    str(d / "haskell.json"),
+                ],
+                stdout=out,
+                check=True,
+            )
         ok, report, summary = compare.against_standard(ex, tmp, str(root / "standard"))
         print(report, flush=True)
         failed |= not ok or summary.get("haskell") != "agrees"
-sys.exit(failed or not seen or bool(set(names)-seen))
+if version == "6" and not names:
+    import check_grid, grid
+
+    fixtures = json.loads((root / "standard" / "grid.json").read_text())
+    if len(fixtures) != 155 or set(fixtures) != {c[0] for c in grid.cases()}:
+        raise ValueError("incomplete grid")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / "haskell.json"
+        for case in grid.cases():
+            program, expected = grid.compile_case(case)
+            result = subprocess.check_output(
+                [exe, "grid", "0", "0", "0", "0", "[]", str(path)],
+                input=program,
+                text=True,
+            )
+            rows = [
+                json.loads(line.removeprefix("OUT ")) for line in result.splitlines()
+            ]
+            if rows != expected or check_grid.fingerprint(path) != fixtures[case[0]]:
+                raise ValueError(f"{case[0]}: output or history mismatch")
+    print("155 bounded histories and 4499 demands agree.")
+sys.exit(failed or not seen or bool(set(names) - seen))
