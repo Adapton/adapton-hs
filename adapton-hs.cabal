@@ -30,7 +30,7 @@ executable consensus-hs
   import: settings
   hs-source-dirs: app
   main-is: Main.hs
-  other-modules: Symbol, Trees, ListTree, Typecheck
+  other-modules: Symbol, Trees, ListTree, Typecheck, Chunking
   build-depends: adapton-hs, containers < 0.9, bytestring < 0.13, text < 2.2
 
 test-suite engine
