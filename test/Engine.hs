@@ -18,8 +18,27 @@ program = do
   d <- timed "changed" (force result)
   pure [a,b,c,d]
 
+quietSibling :: A Bool
+quietSibling = do
+  x <- cell "x" (0 :: Int)
+  y <- cell "y" (0 :: Int)
+  total <- thunk "sum" (x,y) $ \(a,b) -> (+) <$> get a <*> get b
+  root <- thunk "root" total force
+  first <- force root
+  checks <- mapM (step x root) [1..100]
+  put y 7
+  lastValue <- force root
+  pure (first == 0 && and checks && lastValue == 7)
+  where
+    step x root i = do
+      put x (i `mod` 2)
+      value <- force root
+      n <- readerCount
+      pure (value == i `mod` 2 && n == 3)
+
 main :: IO ()
 main = do
+  unless (fst (run Performance quietSibling)) (error "quiet sibling reader retention")
   let (xs,history) = run History program
       (ys,quiet) = run Performance program
   unless (xs == [10,10,10,11] && xs == ys) (fail "incorrect repair")
