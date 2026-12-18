@@ -28,8 +28,8 @@ jobs:
         with:
           ghc-version: '9.6.6'
           cabal-version: '3.10.3.0'
-      - name: Require consensus v6
-        run: test "$(cat consensus/standard/VERSION)" = 6
+      - name: Require consensus v7
+        run: test "$(cat consensus/standard/VERSION)" = 7
       - working-directory: self
         shell: bash
         run: |

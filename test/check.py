@@ -12,7 +12,7 @@ failed = False
 seen = set()
 experiments = json.loads((root / "experiments.json").read_text())
 version = (root / "standard" / "VERSION").read_text().strip()
-if version in ("4", "6"):
+if version in ("4", "6", "7"):
     required = {
         "typecheck": ("typecheck", None),
         "listtree-list": ("listtree", "list"),
@@ -20,7 +20,7 @@ if version in ("4", "6"):
         "mergesort-list": ("listtree", "sort-list"),
         "mergesort-tree": ("listtree", "sort-tree"),
     }
-    if version == "6":
+    if version in ("6", "7"):
         required.update(
             {
                 "typecheck-rename-8": ("rename", None),
@@ -71,15 +71,17 @@ for ex in experiments:
         ok, report, summary = compare.against_standard(ex, tmp, str(root / "standard"))
         print(report, flush=True)
         failed |= not ok or summary.get("haskell") != "agrees"
-if version == "6" and not names:
+if version in ("6", "7") and not names:
     import check_grid, grid
 
-    fixtures = json.loads((root / "standard" / "grid.json").read_text())
-    if len(fixtures) != 155 or set(fixtures) != {c[0] for c in grid.cases()}:
+    cases = list(grid.standard_cases() if version == "7" else grid.cases())
+    fixtures = grid.standard_fixtures() if version == "7" else json.loads((root / "standard" / "grid.json").read_text())
+    count, demands = (167, 4831) if version == "7" else (155, 4499)
+    if len(fixtures) != count or sum(c[-1] for c in cases) != demands or set(fixtures) != {c[0] for c in cases}:
         raise ValueError("incomplete grid")
     with tempfile.TemporaryDirectory() as tmp:
         path = pathlib.Path(tmp) / "haskell.json"
-        for case in grid.cases():
+        for case in cases:
             program, expected = grid.compile_case(case)
             result = subprocess.check_output(
                 [exe, "grid", "0", "0", "0", "0", "[]", str(path)],
@@ -91,5 +93,5 @@ if version == "6" and not names:
             ]
             if rows != expected or check_grid.fingerprint(path) != fixtures[case[0]]:
                 raise ValueError(f"{case[0]}: output or history mismatch")
-    print("155 bounded histories and 4499 demands agree.")
+    print(f"{count} bounded histories and {demands} demands agree.")
 sys.exit(failed or not seen or bool(set(names) - seen))
