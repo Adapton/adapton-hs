@@ -1,6 +1,6 @@
 {-# LANGUAGE RoleAnnotations, ScopedTypeVariables, ExistentialQuantification, ConstraintKinds, GeneralizedNewtypeDeriving #-}
 -- | Explicit demand. Each run owns an isolated graph, including the name supply.
-module Adapton (A, Mode(..), run, Cell, cellAt, bump, Thunk, cell, put, get, getAt, peek,
+module Adapton (A, Mode(..), run, readerCount, Cell, cellAt, bump, Thunk, cell, put, get, getAt, peek,
                 thunk, force, memo, within, timed, call) where
 
 import Control.Monad (when,foldM,forM_)
@@ -39,6 +39,10 @@ data Graph = Graph
     readers :: M.Map Name [Int], frames :: [(Id,[Int])],
     counts :: ![Int], events :: [String], versions :: [String], changes :: [String] }
 newtype A a = A (State Graph a) deriving (Functor,Applicative,Monad,MonadState Graph)
+
+-- | Number of reader entries currently retained by this graph.
+readerCount :: A Int
+readerCount = gets (sum . map length . M.elems . readers)
 
 run :: Mode -> A a -> (a,String)
 run m (A program) = (a,obj [("events",arr $ reverse $ events g),
