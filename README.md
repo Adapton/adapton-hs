@@ -20,18 +20,16 @@ The result is `((40,42),historyJSON)`. Use `run Performance` to skip logging.
 Each run starts with a fresh graph. Keep the initial computation, edits and
 subsequent demands in the same run.
 
-## Install v0.1.0.0
+## Install from source
 
-This release targets [Adapton consensus v4](https://github.com/Adapton/adapton-consensus/tree/v4).
-
-In a Cabal project, add `adapton-hs == 0.1.0.0` to your component's
+In a Cabal project, add `adapton-hs` to your component's
 `build-depends` and include this stanza in `cabal.project`.
 
 ```cabal
 source-repository-package
   type: git
   location: https://github.com/Adapton/adapton-hs.git
-  tag: v0.1.0.0
+  tag: main
 ```
 
 ## Crossover plots
@@ -65,7 +63,7 @@ crossover through edit 16. The last four columns are total milliseconds at edit 
 This [benchmark](bench/) uses a balanced merge tree with 256-value leaves.
 It follows the [Rust crossover plots](https://github.com/Adapton/adapton-rs#crossover-plots)
 in presentation. The fixed blocks and point replacements differ from report 94
-and the v4 consensus experiments. Prefix comparisons combine reduced demand
+and the shared consensus experiments. Prefix comparisons combine reduced demand
 and reuse. Only the full-output comparison asks both strategies for the same result.
 
 <details>
@@ -108,6 +106,15 @@ The plot script regenerates the SVGs and prints the replacement table rows.
 
 ## Build and check
 
+CI uses [`consensus-ref`](consensus-ref) to select the [adapton-consensus](https://github.com/Adapton/adapton-consensus) checkout.
+Run the shared experiments with that checkout to reproduce the check. The checker compares
+outputs with fresh computations and normalized DCG histories with the standard.
+Timing and crossover points are measured separately.
+
+This port is a **Secondary** member. Once the Core implementations agree on a change,
+Secondary ports can advance independently by updating their reference and rerunning the checks.
+See the [adoption process](https://github.com/Adapton/adapton-consensus/blob/main/WORKFLOW.md) and [member status](https://github.com/Adapton/adapton-consensus/blob/main/members.json).
+
 Tested on Linux with GHC 9.6.6, Cabal 3.10.3.0 and Python 3.
 The Haskell dependencies ship with that GHC distribution.
 From this directory, with the standard in a sibling checkout, run
@@ -120,8 +127,7 @@ cabal test --offline
 python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus
 ```
 
-Append experiment names to run a subset. The workflow tracks the ref in
-`consensus-ref` (pinned to the v6 adoption commit).
+Append experiment names to run a subset.
 
 The Python adapter reads experiment inputs, runs the Haskell executable and
 passes its raw history and output to upstream `tools/compare.py`. It selects
@@ -129,16 +135,6 @@ passes its raw history and output to upstream `tools/compare.py`. It selects
 from-scratch oracles, standard files and upstream checkout unchanged.
 The executable receives no reference outputs or histories.
 
-| Standard v4 experiment | Outputs | Events | Node records | Edge records |
-|---|---:|---:|---:|---:|
-| typecheck | 8 | 2,439 | 290 | 1,582 |
-| listtree-list | 25 | 21,008 | 3,406 | 9,372 |
-| listtree-tree | 25 | 18,810 | 3,307 | 8,733 |
-| mergesort-tree | 25 | 33,624 | 6,330 | 14,144 |
-| mergesort-list | 25 | 35,831 | 6,429 | 14,782 |
-
-These counts describe normalized histories, including operation counts in
-timed spans. The checker ignores value and body printing and edge status.
 Passing the suite does not establish equivalence for arbitrary programs.
 
 ## Design and limitations
@@ -156,34 +152,18 @@ Passing the suite does not establish equivalence for arbitrary programs.
   projections total across future cell values. On repair, force edges
   recheck the original observation before deciding to re-evaluate.
   Haskell evaluation of a pure value never creates a graph demand.
-* This first version uses one computation monad for both observers and
+* The engine uses one computation monad for both observers and
   thunk bodies. It does not statically enforce the inner/outer distinction.
   Performance mode suppresses history and observer edges. There is no
-  graph garbage collector, wall-clock benchmark harness or projected force.
-* The experiment modules in `app/` cover the version 4 workloads. In
+  graph garbage collector or projected force.
+* The experiment modules in `app/` implement the shared experiments. In
   particular the type checker implements the small expression fragment
   used by the standard. The drivers are not general-purpose collections.
 
 ## Provenance
 
 The engine and experiment algorithms are Haskell adaptations of
-[adapton-ml](https://github.com/Adapton/adapton-ml/tree/57a1eaca0d02813c0841bc6406d436e5b9612dd5)
-and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/13f25038fbc65cb9e0bd8f425cfeee2b8fafd87b/drivers/ocaml).
+[adapton-ml](https://github.com/Adapton/adapton-ml/tree/main)
+and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/main/drivers/ocaml).
 This port uses an isolated functional graph, typed projections and explicit
 memo keys. Distributed under the Apache License 2.0. See LICENSE.
-
-## Consensus v6
-
-Version 6 retains five v4 experiments. The two tree-based sorts replace the
-original linear-scan merge sort, which remains available for v3. In
-`mergesort-tree` and `mergesort-list`, the reduction sorts each leaf
-chunk and lazily merges the two streams at each separator. Both modes
-apply the same 24 edits. One edits the input tree directly and the other
-edits the list that feeds it. The checker compares all 25 outputs per
-mode, the full normalized history, span placement and operation counts.
-
-CI follows `consensus-ref`. Version 6 also checks two rename histories
-and the six-slot scope trace. The full check runs 155 bounded chunking
-configurations through the Haskell engine, comparing all 4,499 demand
-outputs and normalized history fingerprints with the shared standard.
-No timing threshold applies.
