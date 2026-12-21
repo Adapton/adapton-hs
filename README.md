@@ -1,5 +1,7 @@
 # adapton-hs
 
+[Run the type checker and explore the experiment drivers](EXAMPLES.md)
+
 Adapton in Haskell. Named cells hold inputs, thunks cache results, and
 forcing a thunk repairs the dependencies that changed since it last ran.
 
