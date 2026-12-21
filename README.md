@@ -166,6 +166,6 @@ Passing the suite does not establish equivalence for arbitrary programs.
 
 The engine and experiment algorithms are Haskell adaptations of
 [adapton-ml](https://github.com/Adapton/adapton-ml/tree/main)
-and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/main/drivers/ocaml).
+and the [OCaml consensus drivers](https://github.com/Adapton/adapton-ml/tree/main/experiments).
 This port uses an isolated functional graph, typed projections and explicit
 memo keys. Distributed under the Apache License 2.0. See LICENSE.
