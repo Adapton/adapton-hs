@@ -28,13 +28,14 @@ jobs:
         with:
           ghc-version: '9.6.6'
           cabal-version: '3.10.3.0'
-      - name: Require consensus v7
-        run: test "$(cat consensus/standard/VERSION)" = 7
+      - name: Require consensus v9
+        run: test "$(cat consensus/standard/VERSION)" = 9
       - working-directory: self
         shell: bash
         run: |
           cabal build all --offline
           cabal test --offline
+          python3 test/standing.py ../consensus
           python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
           cabal check
           cabal sdist

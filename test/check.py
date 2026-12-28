@@ -12,7 +12,7 @@ failed = False
 seen = set()
 experiments = json.loads((root / "experiments.json").read_text())
 version = (root / "standard" / "VERSION").read_text().strip()
-if version in ("4", "6", "7"):
+if version in ("4", "6", "7", "8", "9"):
     required = {
         "typecheck": ("typecheck", None),
         "listtree-list": ("listtree", "list"),
@@ -20,7 +20,7 @@ if version in ("4", "6", "7"):
         "mergesort-list": ("listtree", "sort-list"),
         "mergesort-tree": ("listtree", "sort-tree"),
     }
-    if version in ("6", "7"):
+    if version in ("6", "7", "8", "9"):
         required.update(
             {
                 "typecheck-rename-8": ("rename", None),
@@ -71,12 +71,12 @@ for ex in experiments:
         ok, report, summary = compare.against_standard(ex, tmp, str(root / "standard"))
         print(report, flush=True)
         failed |= not ok or summary.get("haskell") != "agrees"
-if version in ("6", "7") and not names:
+if version in ("6", "7", "8", "9") and not names:
     import check_grid, grid
 
-    cases = list(grid.standard_cases() if version == "7" else grid.cases())
-    fixtures = grid.standard_fixtures() if version == "7" else json.loads((root / "standard" / "grid.json").read_text())
-    count, demands = (167, 4831) if version == "7" else (155, 4499)
+    cases = list(grid.standard_cases() if version in ("7", "8", "9") else grid.cases())
+    fixtures = grid.standard_fixtures() if version in ("7", "8", "9") else json.loads((root / "standard" / "grid.json").read_text())
+    count, demands = (167, 4831) if version in ("7", "8", "9") else (155, 4499)
     if len(fixtures) != count or sum(c[-1] for c in cases) != demands or set(fixtures) != {c[0] for c in cases}:
         raise ValueError("incomplete grid")
     with tempfile.TemporaryDirectory() as tmp:

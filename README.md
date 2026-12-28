@@ -167,3 +167,10 @@ The engine and experiment algorithms are Haskell adaptations of
 and the [OCaml consensus drivers](https://github.com/Adapton/adapton-consensus/tree/main/drivers/ocaml).
 This port uses an isolated functional graph, typed projections and explicit
 memo keys. Distributed under the Apache License 2.0. See LICENSE.
+
+
+## Standing Demand (v9)
+
+Use `group`, `observe`, `value`, `stabilize` and `release` inside a graph session. Capture `checkpoint` immediately after demanding the root. Observe forces a root before registering it. Stabilization forces live registrations in order, including duplicates. Release affects just one registration. Discard a failed session. Keep published values immutable for settled comparisons.
+
+Run `python3 test/standing.py ../consensus` after the normal build with the consensus checkout at v9. The driver checks the six v8 count windows and both v9 observer scripts against ordinary demands.
