@@ -33,7 +33,7 @@ data Node = Val Box | Susp TypeRep Box Name (A Box) (Maybe (Int,Box)) [Int]
 data Action = Alloc Box | ReadPart String (Box -> Box) Box | Demand (Maybe Box)
 data Edge = Edge { source :: Id, target :: Id, action :: Action,
                    interval :: (Int,Int), dirty :: Bool }
-data Mode = History | Performance deriving Eq
+data Mode = History | Performance | Timing deriving Eq
 data Graph = Graph
   { mode :: Mode, clock :: !Int, serial :: !Int, scope :: Name,
     nodes :: M.Map Name (Int,Node), edges :: I.IntMap Edge,
@@ -63,8 +63,10 @@ within s f = do
 tick :: A Int
 tick = modify' (\g -> g{clock=clock g+1}) >> gets clock
 count :: Int -> A ()
-count i = modify' $ \g -> let xs = zipWith (\j n -> if j==i then n+1 else n) [0..] (counts g)
-                          in sum xs `seq` g{counts=xs}
+count i = modify' $ \g ->
+  if mode g == Timing then g else
+    let xs = zipWith (\j n -> if j==i then n+1 else n) [0..] (counts g)
+    in sum xs `seq` g{counts=xs}
 
 -- Encode the three IntoJSON streams at the instant each item is recorded.
 type Fields = [(String,String)]

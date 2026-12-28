@@ -8,6 +8,7 @@ import tempfile
 consensus = Path(sys.argv[1]).resolve()
 windows = (consensus / 'standard/counts-v8.txt').read_text().strip().splitlines()
 scripts = json.loads((consensus / 'experiments/standing/observer.json').read_text())['scripts']
+scripts = [dict(s, mode=mode) for s in scripts for mode in ('plain', 'capture', 'span')]
 setup = """g <- group
 h <- group
 branch <- cell "branch" True
@@ -43,12 +44,17 @@ def replay(script, auto):
     for index, step in enumerate(script['steps']):
         op, *args = step['command']
         demands = step['demands']
+        timed = op == 'stabilize' and script['mode'] == 'span'
+        if timed:
+            g = args[0]
+            yield f'timed "{g}" $ do'
+        prefix = '    ' if timed else ''
         if op == 'put':
             key, v = args
             yield put.format(x=names[key], v=str(v))
         elif not auto or op == 'force':
             for root, v in demands:
-                yield force.format(r=names[root], v=v)
+                yield prefix + force.format(r=names[root], v=v)
         elif op == 'observe':
             g, h, root = args
             r = names[root]
@@ -59,16 +65,19 @@ def replay(script, auto):
         elif op == 'value':
             h, = args
             if step['error'] == 'released':
-                yield f'value {h} >>= expect Nothing'
+                yield prefix + f'value {h} >>= expect Nothing'
             else:
                 v = demands[0][1]
                 yield f'value {h} >>= expect (Just {v})'
         elif op == 'stabilize':
             g, = args
-            yield f'stabilize {g}'
+            yield prefix + f'stabilize {g}'
         else:
             raise ValueError(step)
-        if demands:
+        if timed:
+            yield '    pure ()'
+            yield 'pure ()'
+        if demands and script['mode'] == 'capture':
             r = names[demands[-1][0]]
             yield f'_ <- checkpoint {r}'
         yield f'row{index} <- countsV8'
@@ -87,6 +96,7 @@ from textwrap import indent
 source = header
 for mode in ('History', 'Performance'):
     source += f'  case fst (run {mode} (do\n' + indent('\n'.join(probe()),'      ') + '\n      )) of () -> pure ()\n'
+source += '  case fst (run Timing (do\n' + indent(parity + '\nforce outer >>= expect 0\ncountsV8 >>= expect (replicate 10 0)', '      ') + '\n      )) of () -> pure ()\n'
 for i, script in enumerate(scripts):
     for auto in (False, True):
         source += f'  let run{i}{auto} = run History $ do\n' + indent('\n'.join(replay(script, auto)), '        ')
