@@ -10,7 +10,7 @@ homepage: https://github.com/Adapton/adapton-hs
 bug-reports: https://github.com/Adapton/adapton-hs/issues
 category: Algorithms
 maintainer: https://github.com/Adapton/adapton-hs/issues
-extra-source-files: README.md, bench/*.svg, test/*.py, test/settled.hs, consensus-ref
+extra-source-files: README.md, CHANGELOG.md, bench/*.svg, test/*.py, test/settled.hs, consensus-ref
 
 source-repository head
   type: git
