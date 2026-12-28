@@ -1,7 +1,8 @@
 {-# LANGUAGE RoleAnnotations, ScopedTypeVariables, ExistentialQuantification, ConstraintKinds, GeneralizedNewtypeDeriving #-}
 -- | Explicit demand. Each run owns an isolated graph, including the name supply.
 module Adapton (A, Mode(..), run, Cell, cellAt, bump, Thunk, cell, put, get, getAt, peek,
-                thunk, force, memo, within, timed, call) where
+                thunk, force, memo, within, timed, call, countsV8, resetStats,
+                Group, Observer, group, observe, stabilize, release, value, checkpoint) where
 
 import Control.Monad (when,foldM,forM_)
 import Control.Monad.State.Strict hiding (get,put)
@@ -32,19 +33,21 @@ data Node = Val Box | Susp TypeRep Box Name (A Box) (Maybe (Int,Box)) [Int]
 data Action = Alloc Box | ReadPart String (Box -> Box) Box | Demand (Maybe Box)
 data Edge = Edge { source :: Id, target :: Id, action :: Action,
                    interval :: (Int,Int), dirty :: Bool }
-data Mode = History | Performance deriving Eq
+data Mode = History | Performance | Timing deriving Eq
 data Graph = Graph
   { mode :: Mode, clock :: !Int, serial :: !Int, scope :: Name,
     nodes :: M.Map Name (Int,Node), edges :: I.IntMap Edge,
     readers :: M.Map Name [Int], frames :: [(Id,[Int])],
-    counts :: ![Int], events :: [String], versions :: [String], changes :: [String] }
+    counts :: ![Int], events :: [String], versions :: [String], changes :: [String], nextHandle :: !Int, live :: I.IntMap (Int,A ()),
+    pendingRoot :: Maybe Name, captures :: [String],
+    baselines :: M.Map Name (Int,M.Map Name (Id,Maybe Box)) }
 newtype A a = A (State Graph a) deriving (Functor,Applicative,Monad,MonadState Graph)
 
 run :: Mode -> A a -> (a,String)
-run m (A program) = (a,obj [("events",arr $ reverse $ events g),
+run m (A program) = (a,obj $ [("events",arr $ reverse $ events g),
                             ("nodes",arr $ reverse $ versions g),
-                            ("edges",arr $ reverse $ changes g)])
-  where (a,g) = runState program (Graph m 0 1001 "" M.empty I.empty M.empty [] (replicate 6 0) [] [] [])
+                            ("edges",arr $ reverse $ changes g)] ++ [("checkpoints",arr (reverse (captures g))) | not (null (captures g))])
+  where (a,g) = runState program (Graph m 0 1001 "" M.empty I.empty M.empty [] (replicate 10 0) [] [] [] 0 I.empty Nothing [] M.empty)
 
 call :: Name -> Name -> Name
 call "" x = x
@@ -60,8 +63,10 @@ within s f = do
 tick :: A Int
 tick = modify' (\g -> g{clock=clock g+1}) >> gets clock
 count :: Int -> A ()
-count i = modify' $ \g -> let xs = zipWith (\j n -> if j==i then n+1 else n) [0..] (counts g)
-                          in sum xs `seq` g{counts=xs}
+count i = modify' $ \g ->
+  if mode g == Timing then g else
+    let xs = zipWith (\j n -> if j==i then n+1 else n) [0..] (counts g)
+    in sum xs `seq` g{counts=xs}
 
 -- Encode the three IntoJSON streams at the instant each item is recorded.
 type Fields = [(String,String)]
@@ -96,7 +101,7 @@ timed label f = do
   event "timeBegin" [("span",q label)]
   a <- f
   after <- gets counts
-  event "timeEnd" [("span",q label),("counts",show (zipWith (-) after before))]
+  event "timeEnd" [("span",q label),("counts",show (take 6 (zipWith (-) after before)))]
   pure a
 
 key :: Node -> Box
@@ -145,6 +150,7 @@ incoming x = gets (reverse . M.findWithDefault [] x . readers)
 mark :: Bool -> Int -> A ()
 mark b i = do
   e <- edge i
+  when (source e /= ("",0)) (count (if b then 6 else 7))
   each (if b then "edgeSignaled" else "edgeAligned") i
   save i e{dirty=b}
 
@@ -254,6 +260,7 @@ force :: Typeable a => Thunk a -> A a
 force (Thunk x) = do
   v <- demand x Nothing
   count 2
+  modify' $ \g -> if mode g == History && null (frames g) then g{pendingRoot=Just x} else g
   pure (unbox v)
 
 stale :: [Int] -> A Bool
@@ -269,6 +276,7 @@ repair tr = walk tr where
   walk (i:is) = do
     e <- edge i
     if not (dirty e) then walk is else do
+      count 9
       let x = fst (target e)
       (_,node) <- lookupNode x
       ok <- case (action e,node) of
@@ -332,7 +340,7 @@ demand x reuse = do
           if not d then reuseValue r else do
             atNode "repairBegin" n
             ok <- repair tr
-            if ok then finish "aligned" >> reuseValue r else do
+            if ok then count 8 >> finish "aligned" >> reuseValue r else do
               mapM_ unlink tr
               t <- tick
               install (x,t) (Susp resultType k sp body Nothing [])
@@ -357,3 +365,71 @@ bump x amount = do
   install (x,m) node
   atNode "pokeNode" (x,m)
   when (isJust old) (signal (x,m) node)
+
+countsV8 :: A [Int]
+countsV8 = gets counts
+
+resetStats :: A ()
+resetStats = modify' $ \g -> g{counts=replicate 10 0}
+
+newtype Group = Group Int
+data Observer a = Observer Int (A a)
+
+freshHandle :: A Int
+freshHandle = do
+  i <- gets nextHandle
+  modify' $ \g -> g{nextHandle=i+1}
+  pure i
+
+group :: A Group
+group = Group <$> freshHandle
+
+observe :: Typeable a => Group -> Thunk a -> A (Observer a)
+observe (Group owner) t = do
+  _ <- force t
+  i <- freshHandle
+  modify' $ \g -> g{live=I.insert i (owner,force t >> pure ()) (live g)}
+  pure (Observer i (force t))
+
+stabilize :: Group -> A ()
+stabilize (Group owner) = do
+  entries <- gets (I.elems . live)
+  forM_ entries $ \(k,f) -> when (k == owner) f
+
+release :: Observer a -> A ()
+release (Observer i _) = modify' $ \g -> g{live=I.delete i (live g)}
+
+value :: Typeable a => Observer a -> A (Maybe a)
+value (Observer i t) = do
+  active <- gets (I.member i . live)
+  if active then Just <$> t else pure Nothing
+
+checkpoint :: Thunk a -> A (Maybe String)
+checkpoint (Thunk root) = do
+  g <- gets id
+  if mode g /= History then pure Nothing else do
+    when (pendingRoot g /= Just root || not (null (frames g))) $
+      error "expected last outer force"
+    let previous = M.lookup root (baselines g)
+        old = maybe M.empty snd previous
+        sample x (t,node) = ((x,t),case node of
+          Val v -> Just v
+          Susp _ _ _ _ result _ -> snd <$> result)
+        current = M.mapWithKey sample (nodes g)
+        row (x,(after,v)) =
+          let prior = M.lookup x old
+              kind = case snd (nodes g M.! x) of Val _ -> "cell"; _ -> "result"
+              relation = case (v,prior) of
+                (Nothing,_) -> "unevaluated"
+                (_,Nothing) -> "new"
+                (_,Just (_,Nothing)) -> "unknown"
+                (Just a,Just (_,Just b)) -> if a == b then "same" else "changed"
+          in obj [("before",maybe "null" (nid . fst) prior),("after",nid after),
+                  ("kind",q kind),("relation",q relation)]
+        end = length (events g)
+        cp = obj [("eventCount",show end),("root",nid (fst (current M.! root))),
+                  ("previousEventCount",maybe "null" (show . fst) previous),
+                  ("comparisons",arr (map row (M.toList current)))]
+    modify' $ \s -> s{pendingRoot=Nothing,captures=cp:captures s,
+                      baselines=M.insert root (end,current) (baselines s)}
+    pure (Just cp)
