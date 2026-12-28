@@ -1,0 +1,125 @@
+name: Release
+on:
+  push:
+    branches: [release/publish-consensus-v9]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TARGET: d3f39290e815bf2e3736d680f5c3f063c72a4843
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d3f39290e815bf2e3736d680f5c3f063c72a4843
+          persist-credentials: false
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.6.6'
+          cabal-version: '3.10.3.0'
+      - name: Test Standing Demand in an independent project
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          cabal sdist --output-directory="$RUNNER_TEMP/pkg"
+          cd "$RUNNER_TEMP"
+          tar -xzf pkg/adapton-hs-0.2.0.0.tar.gz
+          cd adapton-hs-0.2.0.0
+          cabal check
+          cabal build all --offline
+          cabal test --offline
+          cabal haddock lib:adapton-hs --offline
+          cd ..
+          mkdir client
+          cd client
+          cat > cabal.project <<'PROJECT'
+          packages: .
+                    ../adapton-hs-0.2.0.0
+          PROJECT
+          cat > client.cabal <<'CABAL'
+          cabal-version: 2.4
+          name: client
+          version: 0.1.0.0
+          executable client
+            main-is: Main.hs
+            default-language: Haskell2010
+            build-depends: base, adapton-hs == 0.2.0.0
+          CABAL
+          cat > Main.hs <<'HS'
+          import Adapton
+          
+          main :: IO ()
+          main = case fst (run Performance example) of
+            (Just 40, Just 42, Nothing, 42) -> putStrLn "Standing Demand passed"
+            _ -> fail "Standing Demand mismatch"
+            where
+              example = do
+                x <- cell "input" (20 :: Int)
+                twice <- thunk "double" x $ \c -> (*2) <$> get c
+                grp <- group
+                h <- observe grp twice
+                a <- value h
+                put x 21
+                stabilize grp
+                b <- value h
+                release h
+                c <- value h
+                d <- force twice
+                pure (a,b,c,d)
+          HS
+          cabal run client --offline
+          sha256sum ../pkg/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: ${{ runner.temp }}/pkg/adapton-hs-0.2.0.0.tar.gz
+          if-no-files-found: error
+  publish:
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdist
+      - name: Publish v0.2.0.0
+        env:
+          GH_REPO: Adapton/adapton-hs
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "d3f39290e815bf2e3736d680f5c3f063c72a4843"
+          gh release create v0.2.0.0 adapton-hs-0.2.0.0.tar.gz --target d3f39290e815bf2e3736d680f5c3f063c72a4843 --title 'v0.2.0.0 — Standing Demand (Adapton v9)' --notes 'Observe a root, stabilize live registrations in order after edits, and release observers independently. Ordinary demands remain available. Includes v8 repair counts and settled checkpoints. Tested with GHC 9.6.6, including a separate Cabal client of the attached source distribution.'
+          test "$(gh api repos/$GH_REPO/commits/v0.2.0.0 --jq .sha)" = "d3f39290e815bf2e3736d680f5c3f063c72a4843"
+  hackage:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdist
+      - name: Upload the tested package to Hackage
+        env:
+          HACKAGE_AUTH_TOKEN: ${{ secrets.HACKAGE_AUTH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=adapton-hs-0.2.0.0.tar.gz
+          url="https://hackage.haskell.org/package/adapton-hs-0.2.0.0/$file"
+          status=$(curl -sSL -w '%{http_code}' -o remote "$url")
+          if [[ "$status" = 404 ]]; then
+            if [[ -z "$HACKAGE_AUTH_TOKEN" ]]; then
+              echo "::error::HACKAGE_AUTH_TOKEN is not configured"
+              exit 1
+            fi
+            curl --fail-with-body -sS -H "Authorization: X-ApiKey $HACKAGE_AUTH_TOKEN" -F "package=@$file" https://hackage.haskell.org/packages/upload
+            curl -fsSL --retry 10 --retry-all-errors --retry-delay 5 -o remote "$url"
+          else
+            test "$status" = 200
+          fi
+          cmp "$file" remote
+          echo "Verified Hackage archive"
