@@ -37,6 +37,7 @@ jobs:
           cabal test --offline
           python3 test/standing.py ../consensus
           python3 test/v8.py ../consensus
+          python3 test/mixed.py ../consensus
           python3 test/check.py "$(cabal list-bin exe:consensus-hs)" ../consensus | tee -a "$GITHUB_STEP_SUMMARY"
           cabal check
           cabal sdist
