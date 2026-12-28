@@ -1,0 +1,17 @@
+name: Registry check
+on:
+  push:
+    branches: [release/hackage-check]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          HAS_HACKAGE_AUTH_TOKEN: ${{ secrets.HACKAGE_AUTH_TOKEN != '' }}
+          HAS_HACKAGE_TOKEN: ${{ secrets.HACKAGE_TOKEN != '' }}
+          HAS_HACKAGE_API_TOKEN: ${{ secrets.HACKAGE_API_TOKEN != '' }}
+        run: |
+          env | grep '^HAS_HACKAGE'
+          curl -sSL -w 'Hackage HTTP %{http_code}\n' https://hackage.haskell.org/package/adapton-hs.json -o result
+          head -c 300 result
