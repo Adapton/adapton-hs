@@ -371,7 +371,7 @@ resetStats :: A ()
 resetStats = modify' $ \g -> g{counts=replicate 10 0}
 
 newtype Group = Group Int
-data Observer a = Observer Int (Thunk a)
+data Observer a = Observer Int (A a)
 
 freshHandle :: A Int
 freshHandle = do
@@ -387,7 +387,7 @@ observe (Group owner) t = do
   _ <- force t
   i <- freshHandle
   modify' $ \g -> g{live=I.insert i (owner,force t >> pure ()) (live g)}
-  pure (Observer i t)
+  pure (Observer i (force t))
 
 stabilize :: Group -> A ()
 stabilize (Group owner) = do
@@ -400,7 +400,7 @@ release (Observer i _) = modify' $ \g -> g{live=I.delete i (live g)}
 value :: Typeable a => Observer a -> A (Maybe a)
 value (Observer i t) = do
   active <- gets (I.member i . live)
-  if active then Just <$> force t else pure Nothing
+  if active then Just <$> t else pure Nothing
 
 checkpoint :: Thunk a -> A (Maybe String)
 checkpoint (Thunk root) = do
