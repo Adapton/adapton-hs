@@ -22,6 +22,8 @@ subsequent demands in the same run.
 
 ## Install from source
 
+Version 0.2.0.0 supports [Adapton standard v9](https://github.com/Adapton/adapton-consensus/blob/v9/standard/release-v9.md), including Standing Demand.
+
 In a Cabal project, add `adapton-hs` to your component's
 `build-depends` and include this stanza in `cabal.project`.
 
@@ -29,7 +31,7 @@ In a Cabal project, add `adapton-hs` to your component's
 source-repository-package
   type: git
   location: https://github.com/Adapton/adapton-hs.git
-  tag: main
+  tag: v0.2.0.0
 ```
 
 ## Crossover plots
